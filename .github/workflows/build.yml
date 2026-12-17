@@ -1,4 +1,4 @@
-name: Compilar juego GBA
+name: Compilar Hollow Bit
 
 on:
   push:
@@ -25,18 +25,20 @@ jobs:
 
       - name: Preparar proyecto
         run: |
-          mkdir -p butano/mygame
-          cp -r butano/template/. butano/mygame/
-          rm -rf butano/mygame/src butano/mygame/graphics
-          mkdir -p butano/mygame/src butano/mygame/graphics
-          cp main.cpp butano/mygame/src/
-          cp hero.bmp hero.json background.bmp background.json butano/mygame/graphics/
+          mkdir -p butano/Hollow_Bit
+          cp -r butano/template/. butano/Hollow_Bit/
+          rm -rf butano/Hollow_Bit/src butano/Hollow_Bit/graphics butano/Hollow_Bit/audio
+          mkdir -p butano/Hollow_Bit/src butano/Hollow_Bit/graphics butano/Hollow_Bit/audio
+          cp main.cpp butano/Hollow_Bit/src/
+          cp *.bmp *.json butano/Hollow_Bit/graphics/
+          cp *.wav butano/Hollow_Bit/audio/
+          sed -i 's/^ROMTITLE.*/ROMTITLE := HOLLOW BIT/' butano/Hollow_Bit/Makefile
 
       - name: Compilar
-        run: make -j2 -C butano/mygame
+        run: make -j2 -C butano/Hollow_Bit
 
       - name: Guardar el .gba
         uses: actions/upload-artifact@v4
         with:
-          name: juego-gba
-          path: butano/mygame/*.gba
+          name: Hollow-Bit
+          path: butano/Hollow_Bit/*.gba
