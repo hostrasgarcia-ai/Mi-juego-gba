@@ -4,6 +4,7 @@
 #include "bn_algorithm.h"
 #include "bn_sprite_ptr.h"
 #include "bn_regular_bg_ptr.h"
+#include "bn_sound_items.h"
 
 #include "bn_sprite_items_hero.h"
 #include "bn_regular_bg_items_background.h"
@@ -44,6 +45,9 @@ namespace
     constexpr int frame_jump_mid = 6;
     constexpr int frame_jump_down = 7;
     constexpr int walk_wait = 6;          // updates entre cuadros
+    constexpr int frame_attack_first = 8; // 8..11
+    constexpr int attack_frames = 4;
+    constexpr int attack_wait = 4;        // updates entre cuadros del ataque
 }
 
 int main()
@@ -52,12 +56,15 @@ int main()
 
     bn::regular_bg_ptr bg = bn::regular_bg_items::background.create_bg(0, 0);
     bn::sprite_ptr hero = bn::sprite_items::hero.create_sprite(0, 0);
+    hero.set_horizontal_flip(true);  // la hoja de sprites mira a la izquierda; empieza mirando a la derecha
 
     bn::fixed x = -200;
     bn::fixed feet_y = ground_top;
     bn::fixed vy = 0;
     bool on_ground = true;
     int walk_counter = 0;
+    bool attacking = false;
+    int attack_timer = 0;
 
     while(true)
     {
@@ -67,23 +74,31 @@ int main()
         if(bn::keypad::left_held())
         {
             x -= move_speed;
-            hero.set_horizontal_flip(true);
+            hero.set_horizontal_flip(false);
             moving = true;
         }
         else if(bn::keypad::right_held())
         {
             x += move_speed;
-            hero.set_horizontal_flip(false);
+            hero.set_horizontal_flip(true);
             moving = true;
         }
 
         x = bn::clamp(x, bn::fixed(-world_half_width + 16), bn::fixed(world_half_width - 16));
 
-        // Salto
-        if(bn::keypad::a_pressed() && on_ground)
+        // Salto (botón B)
+        if(bn::keypad::b_pressed() && on_ground)
         {
             vy = jump_speed;
             on_ground = false;
+            bn::sound_items::jump.play();
+        }
+
+        // Ataque (botón A)
+        if(bn::keypad::a_pressed() && ! attacking)
+        {
+            attacking = true;
+            attack_timer = 0;
         }
 
         // Gravedad y colisiones (solo se aterriza cayendo)
@@ -120,7 +135,17 @@ int main()
         // Animación
         int frame = frame_idle;
 
-        if(! on_ground)
+        if(attacking)
+        {
+            frame = frame_attack_first + attack_timer / attack_wait;
+            ++attack_timer;
+
+            if(attack_timer >= attack_frames * attack_wait)
+            {
+                attacking = false;
+            }
+        }
+        else if(! on_ground)
         {
             if(vy < -1)
             {
