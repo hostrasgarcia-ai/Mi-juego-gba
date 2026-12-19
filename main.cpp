@@ -8,6 +8,9 @@
 #include "bn_sprite_ptr.h"
 #include "bn_regular_bg_ptr.h"
 #include "bn_sound_items.h"
+#include "bn_bg_palettes.h"
+#include "bn_sprite_palettes.h"
+#include "bn_colors.h"
 
 #include "bn_sprite_items_hero.h"
 #include "bn_sprite_items_enemy.h"
@@ -15,6 +18,7 @@
 #include "bn_sprite_items_title.h"
 #include "bn_regular_bg_items_background.h"
 #include "bn_regular_bg_items_background2.h"
+#include "bn_regular_bg_items_cover.h"
 
 // Coordenadas del mundo: (0, 0) es el centro del fondo (512x256).
 // Pantalla GBA: 240x160. x crece a la derecha, y crece hacia abajo.
@@ -119,11 +123,28 @@ namespace
     {
         return ax1 < bx2 && ax2 > bx1 && ay1 < by2 && ay2 > by1;
     }
+
+    // Fundido a negro de toda la pantalla (0 = normal, 1 = negro)
+    void set_screen_fade(bn::fixed intensity)
+    {
+        bn::bg_palettes::set_fade(bn::colors::black, intensity);
+        bn::sprite_palettes::set_fade(bn::colors::black, intensity);
+    }
 }
 
 int main()
 {
     bn::core::init();
+
+    // Pantalla de título con la carátula: START (o A) para empezar
+    {
+        bn::regular_bg_ptr cover = bn::regular_bg_items::cover.create_bg(0, 0);
+
+        while(! bn::keypad::start_pressed() && ! bn::keypad::a_pressed())
+        {
+            bn::core::update();
+        }
+    }
 
     bn::optional<bn::regular_bg_ptr> bg;
     bn::sprite_ptr hero = bn::sprite_items::hero.create_sprite(0, 0);
@@ -150,6 +171,9 @@ int main()
     int walk_counter = 0;
     bool attacking = false;
     int attack_timer = 0;
+    bool dying = false;
+    int death_timer = 0;
+    int fade_in_timer = 0;
 
     auto refresh_masks = [&]()
     {
@@ -201,7 +225,7 @@ int main()
     {
         lives = max_lives;
         invulnerable = 60;
-        x = -200;
+        x = zone == 0 ? bn::fixed(-200) : bn::fixed(-edge_limit + 8);
         feet_y = ground_top;
         vy = 0;
         on_ground = true;
@@ -209,7 +233,7 @@ int main()
         attack_timer = 0;
         title_sprites.clear();
         title_timer = 0;
-        load_zone(0);
+        load_zone(zone);
         refresh_masks();
     };
 
@@ -218,6 +242,50 @@ int main()
 
     while(true)
     {
+        // Secuencia de muerte: Hornet cae parpadeando, la pantalla se funde a negro
+        // y reaparece al inicio de la zona con todas sus máscaras
+        if(dying)
+        {
+            ++death_timer;
+            vy += gravity;
+            feet_y += vy;
+            hero.set_tiles(bn::sprite_items::hero.tiles_item(), frame_jump_down);
+            hero.set_visible((death_timer / 3) % 2 == 0);
+
+            if(death_timer > 50)
+            {
+                set_screen_fade(bn::min(bn::fixed(1), bn::fixed(death_timer - 50) / 40));
+            }
+
+            if(death_timer >= 100)
+            {
+                dying = false;
+                restart_game();
+                hero.set_visible(true);
+                fade_in_timer = 30;
+                set_screen_fade(1);
+            }
+
+            bn::fixed death_camera_x = bn::clamp(x, bn::fixed(-camera_limit), bn::fixed(camera_limit));
+            bg->set_x(-death_camera_x);
+            hero.set_position(x - death_camera_x, feet_y - feet_offset);
+
+            for(enemy& e : enemies)
+            {
+                e.sprite.set_position(e.x - death_camera_x, e.feet_y - enemy_center_offset);
+            }
+
+            bn::core::update();
+            continue;
+        }
+
+        // Fundido de entrada tras reaparecer
+        if(fade_in_timer > 0)
+        {
+            --fade_in_timer;
+            set_screen_fade(bn::fixed(fade_in_timer) / 30);
+        }
+
         const platform* platforms = zone == 0 ? zone1_platforms : zone2_platforms;
 
         // Movimiento horizontal
@@ -368,7 +436,12 @@ int main()
             if(lives <= 0)
             {
                 bn::sound_items::death.play();
-                restart_game();
+                dying = true;
+                death_timer = 0;
+                vy = -4;
+                attacking = false;
+                title_sprites.clear();
+                title_timer = 0;
             }
         }
 
