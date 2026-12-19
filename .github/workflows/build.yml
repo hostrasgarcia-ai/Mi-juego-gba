@@ -1,4 +1,4 @@
-name: Compilar Hollow Bit V2
+name: Compilar Hollow Bit V3
 
 on:
   push:
@@ -25,20 +25,20 @@ jobs:
 
       - name: Preparar proyecto
         run: |
-          mkdir -p butano/Hollow_Bit_V2
-          cp -r butano/template/. butano/Hollow_Bit_V2/
-          rm -rf butano/Hollow_Bit_V2/src butano/Hollow_Bit_V2/graphics butano/Hollow_Bit_V2/audio
-          mkdir -p butano/Hollow_Bit_V2/src butano/Hollow_Bit_V2/graphics butano/Hollow_Bit_V2/audio
-          cp main.cpp butano/Hollow_Bit_V2/src/
-          cp *.bmp *.json butano/Hollow_Bit_V2/graphics/
-          cp *.wav butano/Hollow_Bit_V2/audio/
-          sed -i 's/^ROMTITLE.*/ROMTITLE := HOLLOWBIT V2/' butano/Hollow_Bit_V2/Makefile
+          mkdir -p butano/Hollow_Bit_V3
+          cp -r butano/template/. butano/Hollow_Bit_V3/
+          rm -rf butano/Hollow_Bit_V3/src butano/Hollow_Bit_V3/graphics butano/Hollow_Bit_V3/audio
+          mkdir -p butano/Hollow_Bit_V3/src butano/Hollow_Bit_V3/graphics butano/Hollow_Bit_V3/audio
+          cp main.cpp butano/Hollow_Bit_V3/src/
+          cp *.bmp *.json butano/Hollow_Bit_V3/graphics/
+          cp *.wav butano/Hollow_Bit_V3/audio/
+          sed -i 's/^ROMTITLE.*/ROMTITLE := HOLLOWBIT V3/' butano/Hollow_Bit_V3/Makefile
 
       - name: Compilar
-        run: make -j2 -C butano/Hollow_Bit_V2
+        run: make -j2 -C butano/Hollow_Bit_V3
 
       - name: Guardar el .gba
         uses: actions/upload-artifact@v4
         with:
-          name: Hollow-Bit-V2
-          path: butano/Hollow_Bit_V2/*.gba
+          name: Hollow-Bit-V3
+          path: butano/Hollow_Bit_V3/*.gba
